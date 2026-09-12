@@ -1,5 +1,5 @@
 
-# AlarmMonitor Horoskop, Autobahn-Sperrungen & NINA-Warnungen
+# AlarmMonitor Horoskop & Autobahn-Sperrungen
 
 Eine Web-App für die Anzeige auf einem Alarmmonitor einer Rettungswache (DIVERA 24/7 Umgebung). Die Seite zeigt täglich um 05:00 Uhr ein neues, zufälliges Horoskop aus einer CSV-Datei, aktuelle Sperrungen auf ausgewählten Autobahnen an. Zusätzlich wird ein QR‑Code für eine Feedback-Seite angezeigt.
 
