@@ -1,5 +1,5 @@
 <?php
-    $wachenname = $_GET['wachenname'];
+    $wachenname = htmlspecialchars($_GET['wachenname'] ?? ''); // escapen gegen eingeschleustes HTML/JS aus der URL
 ?>
 <!DOCTYPE html>
 <html lang="de">
