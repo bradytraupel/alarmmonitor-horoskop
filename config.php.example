@@ -1,0 +1,8 @@
+<?php
+// Kopieren nach config.php und Key eintragen. config.php wird nicht ins Git eingecheckt.
+return [
+    'tomtom_api_key' => 'DEIN_TOMTOM_API_KEY',
+    // Gebiet für Sperrungen: minLon,minLat,maxLon,maxLat (max. 10.000 km²)
+    // Aktuell: ca. 5 km um die Wache Gustavsburg (Mittelpunkt 49.995, 8.315)
+    'tomtom_bbox' => '8.245,49.950,8.385,50.040',
+];

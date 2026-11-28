@@ -3,3 +3,4 @@ horoskop.csv
 .DS_Store
 
 server.js
+config.php

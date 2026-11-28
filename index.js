@@ -1,3 +1,59 @@
+// Relevante Orte für die Sperrungsanzeige (Autobahn und TomTom)
+const relevanteStichwoerter = ["Mainz", "Rüsselsheim", "Wiesbaden", "Darmstadt", "Raunheim", "Groß-Gerau", "Büttelborn", "Bischofsheim", "Mörfelden-Walldorf", "Mörfelden", "Walldorf", "Langen", "Weiterstadt", "Ginsheim-Gustavsburg", "Mainz -> Wiesbaden"];
+
+// --- Karte für die Sperrungen (Leaflet + OpenStreetMap) ---
+const closuresMapEl = document.getElementById("closures-map");
+const closuresMap = window.L && closuresMapEl
+  ? L.map(closuresMapEl, { zoomControl: false }).setView([49.995, 8.315], 13)
+  : null;
+if (closuresMap) {
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution: "&copy; OpenStreetMap-Mitwirkende",
+  }).addTo(closuresMap);
+}
+const closuresLayer = closuresMap ? L.layerGroup().addTo(closuresMap) : null;
+let closureNr = 0;
+
+// Zeichnet die Sperrung (GeoJSON-Linie oder -Punkt) rot ein und gibt ihre Nummer für die Liste zurück
+function addClosureToMap(geometry) {
+  if (!closuresLayer || !geometry) return null;
+  const nr = ++closureNr;
+  L.geoJSON(geometry, {
+    style: { color: "#d00000", weight: 6, opacity: 0.85 },
+    pointToLayer: (f, latlng) => L.circleMarker(latlng, { radius: 8, color: "#d00000" }),
+  }).bindTooltip(String(nr), { permanent: true, direction: "center", className: "closure-nr" })
+    .addTo(closuresLayer);
+  return nr;
+}
+
+function closureNrHtml(nr) {
+  return nr ? `<span class="closure-nr">${nr}</span> ` : "";
+}
+
+// Gleiche Sperrung nur einmal behalten (z. B. beide Fahrtrichtungen); keyFn liefert den Vergleichsschlüssel
+function uniqueBy(items, keyFn) {
+  const seen = new Map();
+  items.forEach(item => {
+    const key = keyFn(item);
+    if (seen.has(key)) seen.get(key).doppelt = true;
+    else seen.set(key, item);
+  });
+  return [...seen.values()];
+}
+
+// Am Monitor kann niemand scrollen: Schrift der Liste verkleinern, bis alles in die Höhe der Karte passt
+function fitClosureList() {
+  const el = document.getElementById("autobahn-closures");
+  if (!el) return;
+  let size = 85;
+  el.style.fontSize = size + "%";
+  while (el.scrollHeight > el.clientHeight && size > 50) {
+    size -= 5;
+    el.style.fontSize = size + "%";
+  }
+}
+
 // --- Autobahn App API Beispiel: Sperrungen auf der A671 abrufen ---
 function showCurrentClosures(autobahn) {
   const url = `https://verkehr.autobahn.de/o/autobahn/${autobahn}/services/closure`;
@@ -11,14 +67,16 @@ function showCurrentClosures(autobahn) {
       const closures = Array.isArray(data.closure) ? data.closure : [];
       // Filtere nur aktuelle Sperrungen (future === false)
       const active = closures.filter(item => item && item.future === false);
-      const relevanteStichwoerter = ["Mainz", "Rüsselsheim", "Wiesbaden", "Darmstadt", "Raunheim", "Groß-Gerau", "Büttelborn", "Bischofsheim", "Mörfelden-Walldorf", "Mörfelden", "Walldorf", "Langen", "Weiterstadt", "Ginsheim-Gustavsburg", "Mainz -> Wiesbaden"];
-      const relevant = active.filter(item =>
+      const relevant = uniqueBy(active.filter(item =>
         relevanteStichwoerter.some(kw =>
           (item.title && item.title.includes(kw)) ||
           (item.subtitle && item.subtitle.includes(kw)) ||
           (item.description && item.description.some(line => line.includes(kw)))
         )
-      );
+      ), item => { // Einträge zusammenfassen, die auf dem Monitor gleich aussehen würden (Titel, Untertitel, Beginn, Ende)
+        const d = item.description || [];
+        return [item.title, item.subtitle, d[1], d[2]].join("|");
+      });
       // Für jede Autobahn ein eigenes Ausgabefeld
       const elId = `autobahn-closures-${autobahn}`;
       let el = document.getElementById(elId);
@@ -44,8 +102,9 @@ function showCurrentClosures(autobahn) {
               beginn = item.description[1]; // Zeile 2: Beginn
               ende = item.description[2];   // Zeile 3: Ende
             }
+            const nr = addClosureToMap(item.geometry);
             return `<div>
-              <strong>${item.title || "Sperrung"}</strong><!-- <br> -->
+              ${closureNrHtml(nr)}<strong>${item.title || "Sperrung"}</strong><!-- <br> -->
               ${item.subtitle ? item.subtitle + '<br>' : ''}
               ${beginn ? '<b>' + beginn + '</b><!-- <br> -->' : ''}
               ${ende ? '<b>' + ende + '</b><br>' : ''}
@@ -53,6 +112,7 @@ function showCurrentClosures(autobahn) {
           }).join("<hr>");
         }
       }
+      fitClosureList();
     })
     .catch(error => {
       console.error(`Fehler beim Abrufen für ${autobahn}:`, error);
@@ -60,12 +120,74 @@ function showCurrentClosures(autobahn) {
 }
 
 // Beispielaufrufe:
-showCurrentClosures('A3');
-showCurrentClosures('A5');
-showCurrentClosures('A60');
-showCurrentClosures('A67');
-showCurrentClosures('A671');
 // --- Ende Autobahn App API Beispiel ---
+
+// --- TomTom: Sperrungen in Orten und auf Land-/Bundesstraßen (über tomtom.php) ---
+function escapeHtml(s) {
+  const d = document.createElement("div");
+  d.textContent = s == null ? "" : String(s);
+  return d.innerHTML;
+}
+
+function showTomTomClosures() {
+  fetch("tomtom.php")
+    .then(response => {
+      if (!response.ok) throw new Error('Netzwerkantwort war nicht ok');
+      return response.json();
+    })
+    .then(data => {
+      const incidents = Array.isArray(data.incidents) ? data.incidents : [];
+      // Karte auf das Gebiet aus config.php ausrichten (minLon,minLat,maxLon,maxLat)
+      const b = String(data.bbox || "").split(",").map(Number);
+      if (closuresMap && b.length === 4 && b.every(Number.isFinite)) {
+        closuresMap.fitBounds([[b[1], b[0]], [b[3], b[2]]]);
+      }
+      // Alle Sperrungen im Gebiet aus config.php; Autobahnen kommen schon über die Bundes-API
+      const ohneAutobahn = incidents
+        .filter(i => !((i.properties || {}).roadNumbers || []).some(r => /^A\s?\d/.test(r)));
+      // Beide Fahrtrichtungen derselben Strecke zusammenfassen (von/nach vertauscht)
+      const closures = uniqueBy(ohneAutobahn, i => {
+        const p = i.properties || {};
+        return [p.ort, (p.roadNumbers || []).join(","), [p.from, p.to].sort().join("|")].join("|");
+      }).map(i => ({ ...(i.properties || {}), doppelt: i.doppelt, nr: addClosureToMap(i.geometry) }));
+      const container = document.getElementById("autobahn-closures");
+      if (!container || closures.length === 0) return;
+      const fmt = t => t ? new Date(t).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "";
+      const el = document.createElement("div");
+      el.id = "tomtom-closures";
+      el.style.marginBottom = "1em";
+      el.innerHTML = closures.map(p => {
+        const strasse = (p.roadNumbers || []).join(", ");
+        const grund = (p.events || []).map(e => e.description).join(", ");
+        return `<div>
+          ${closureNrHtml(p.nr)}<strong>${escapeHtml(p.ort ? p.ort + ", " : "")}${escapeHtml(strasse ? strasse + ": " : "")}${escapeHtml(p.from)} → ${escapeHtml(p.to)}</strong>
+          ${grund ? escapeHtml(grund) : ''}${p.doppelt ? ' (beide Richtungen)' : ''}<br>
+          ${p.startTime ? '<b>Beginn: ' + escapeHtml(fmt(p.startTime)) + '</b> ' : ''}
+          ${p.endTime ? '<b>Ende: ' + escapeHtml(fmt(p.endTime)) + '</b><br>' : ''}
+        </div>`;
+      }).join("<hr>");
+      container.appendChild(el);
+      fitClosureList();
+    })
+    .catch(error => {
+      console.error("Fehler beim Abrufen der TomTom-Sperrungen:", error);
+    });
+}
+
+// --- Ende TomTom ---
+
+// Alle Sperrungen laden; alter Inhalt wird geleert, die Funktionen legen ihre Bereiche neu an
+function refreshClosures() {
+  const container = document.getElementById("autobahn-closures");
+  if (container) container.innerHTML = "";
+  if (closuresLayer) closuresLayer.clearLayers();
+  closureNr = 0;
+  ['A3', 'A5', 'A60', 'A67', 'A671'].forEach(showCurrentClosures);
+  showTomTomClosures();
+}
+
+refreshClosures();
+setInterval(refreshClosures, 10 * 60 * 1000); // alle 10 Minuten
 
 function hashStringToInt(str) {
   let h = 2166136261;
