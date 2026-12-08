@@ -23,17 +23,24 @@ Hinweis: Dieses Projekt ist ein Spaßprojekt, um Kolleg:innen mit etwas Humor un
 ## Projektstruktur
 ```
 .
-├── index.php           # Startseite (Horoskop + QR-Code + Sperrungs-Karte)
-├── index.css           # Styles
-├── index.js            # Logik: CSV laden, Auswahl, Auto-Reload, QR setzen, Sperrungen abrufen, Karte
-├── tomtom.php          # Proxy für die TomTom-API (Key bleibt auf dem Server, Cache, Ortsnamen)
-├── config.php.example  # Vorlage für config.php (TomTom-Key und Gebiet); config.php ist nicht im Git
-├── horoskop.csv        # Datenquelle (Überschrift;Text)
-├── feedback.html       # Feedback-Formular (mailto:)
-├── feedback.css        # Styles für Feedback-Seite
-└── js/
-    ├── snowflakes.js   # Schneefall vom 15.12. bis 02.02.
-    └── fireworks.js    # Feuerwerk
+├── css/
+│   ├── bootstrap.min.css         # Styles für BootStrap
+│   ├── feedback.css              # Styles für Feedback-Seite
+│   ├── index.css                 # Styles 
+│   └── leaflet.css               # Styles für OSM-Karte
+├── js/
+│   ├── bootstrap.bundle.min.js
+│   ├── bootstrap.min.js          
+│   ├── fireworks.js              # Feuerwerk
+│   ├── index.js                  # Logik: CSV laden, Auswahl, Auto-Reload, QR setzen, Sperrungen abrufen, Karte
+│   ├── leaflet.js
+│   ├── popper.min.js
+│   └── snowflakes.js             # Schneefall vom 15.12. bis 02.02.
+├── config.php.example            # Vorlage für config.php (TomTom-Key und Gebiet); config.php ist nicht im Git
+├── feedback.html                 # Feedback-Formular (mailto:)
+├── horoskop.csv                  # Datenquelle (Überschrift;Text)
+├── index.php                     # Startseite (Horoskop + QR-Code + Sperrungs-Karte)
+└── tomtom.php                    # Proxy für die TomTom-API (Key bleibt auf dem Server, Cache, Ortsnamen)
 ```
 
 ## Wachenname per URL-Parameter
